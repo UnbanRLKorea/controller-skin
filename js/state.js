@@ -71,13 +71,18 @@ function saveToLocalStorage(config) {
 }
 
 // Normalize hex color to 9-char format (#RRGGBBAA) with lowercase hex
-// This ensures backward compatibility with old URLs that have 7-char colors
+// Handles backward compatibility: converts 7-char colors and 'ff' alpha to 'cc'
 function normalizeColorHex(hex) {
     if (!hex) return hex;
-    // Already 9 chars with alpha - just normalize to lowercase
-    if (hex.length === 9) return hex.toLowerCase();
-    // 7 chars without alpha - add 'ff' for full opacity and lowercase
-    if (hex.length === 7) return hex.toLowerCase() + 'ff';
+    // Already 9 chars with alpha - normalize to lowercase
+    if (hex.length === 9) {
+        const lower = hex.toLowerCase();
+        // Convert 'ff' alpha (old default) to 'cc' (new default) for consistency
+        if (lower.endsWith('ff')) return lower.slice(0, 7) + 'cc';
+        return lower;
+    }
+    // 7 chars without alpha - add 'cc' to match new default transparency
+    if (hex.length === 7) return hex.toLowerCase() + 'cc';
     return hex;
 }
 
@@ -200,6 +205,16 @@ window.loadFromURL = function() {
             if (window.appState.c) {
                 window.appState.c.bgC = normalizeColorHex(window.appState.c.bgC);
             }
+            // Normalize button override colors to 9-char format for consistency
+            if (window.appState.l) {
+                for (const id in window.appState.l) {
+                    const l = window.appState.l[id];
+                    if (l.bgC) l.bgC = normalizeColorHex(l.bgC);
+                    if (l.efC) l.efC = normalizeColorHex(l.efC);
+                    if (l.txtC) l.txtC = normalizeColorHex(l.txtC);
+                    if (l.txtAC) l.txtAC = normalizeColorHex(l.txtAC);
+                }
+            }
         } catch(e) {}
     }
 };
@@ -259,7 +274,7 @@ window.applyAllCustomizations = function() {
     const controller = document.getElementById('gamepad-ui');
     if (controller && window.appState.c) {
         let bgI = window.appState.c.bgI ? `url(${window.appState.c.bgI})` : 'none';
-        let bgC = bgI === 'none' ? (window.appState.c.bgC || '#222222') : 'transparent';
+        let bgC = bgI === 'none' ? (window.appState.c.bgC || '#222222CC') : 'transparent';
         controller.style.setProperty('--controller-bg-color', bgC);
         controller.style.setProperty('--controller-bg-image', bgI);
         // 이미지가 지정되면 그림자 제거, 없으면 기본 그림자 유지

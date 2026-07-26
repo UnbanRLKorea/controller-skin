@@ -484,7 +484,7 @@ function updateControllerSize() {
 
 function applyControllerSettings() {
     if (!window.appState.c) window.appState.c = {};
-    window.appState.c.bgC = document.getElementById('ctrl-bgC').value || '#222222';
+    window.appState.c.bgC = document.getElementById('ctrl-bgC').value || '#222222CC';
     window.appState.c.bgI = document.getElementById('ctrl-bgI').value || '';
     window.appState.c.w = parseInt(document.getElementById('ctrl-w').value) || 500;
     window.appState.c.h = parseInt(document.getElementById('ctrl-h').value) || 300;
@@ -509,7 +509,7 @@ document.getElementById('ctrl-w').addEventListener('input', updateControllerSize
 document.getElementById('ctrl-h').addEventListener('input', updateControllerSize);
 
 document.getElementById('btn-reset-controller').addEventListener('click', () => {
-    window.appState.c = { bgC: '#222222', bgI: '', w: 500, h: 300 };
+    window.appState.c = { bgC: '#222222CC', bgI: '', w: 500, h: 300 };
     loadControllerSettings();
     window.applyAllCustomizations();
     window.saveToURL();
@@ -517,7 +517,7 @@ document.getElementById('btn-reset-controller').addEventListener('click', () => 
 
 document.getElementById('btn-reset-global-design').addEventListener('click', () => {
     if (!confirm(window.t("confirm_glob_reset"))) return;
-    window.appState.g = { bgC: '#444444FF', efC: '#00ff88FF', txtC: '#888888FF', txtAC: '#000000FF', bgI: '', efI: '' };
+    window.appState.g = { bgC: '#444444CC', efC: '#00ff88CC', txtC: '#888888CC', txtAC: '#000000CC', bgI: '', efI: '' };
     window.applyAllCustomizations();
     window.saveToURL();
     loadLayoutIntoInputs();
