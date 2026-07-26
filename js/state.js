@@ -4,6 +4,12 @@ window.baseLayouts = {
     "btn-12": "↑", "btn-13": "↓", "btn-14": "←", "btn-15": "→"
 };
 
+// URL storage configuration
+const URL_CONFIG = {
+    maxSize: 7000,           // URL length limit before localStorage fallback
+    legacyFormat: false      // Mark for legacy uncompressed format
+};
+
 // 상태 구조: g(글로벌 테마), l(개별 오버라이드), m(매핑), s(옵션), c(컨트롤러 바디)
 // 색상 형식: #RRGGBBAA (RGBA 헥사데시멀) - 마지막 2자리가 투명도 (00=완전 투명, FF=완전 불투명)
 window.appState = {
@@ -29,6 +35,41 @@ window.hardwareInputNames = {
     16: window.t("b_home"), 17: window.t("b_cap")
 };
 
+// Generate unique ID for localStorage entries
+function generateGuid() {
+    return 'cfg-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+}
+
+// Check if LZString is available, otherwise provide fallback
+const LZAvailable = typeof LZString !== 'undefined';
+if (!LZAvailable) {
+    console.warn('LZString not loaded, compression will not be available');
+}
+
+// Get config from localStorage or URL
+function getStoredConfig() {
+    const storageKey = new URLSearchParams(window.location.search).get('storage');
+    if (storageKey === 'local') {
+        const guid = new URLSearchParams(window.location.search).get('cfg');
+        if (guid) {
+            const stored = localStorage.getItem(guid);
+            if (stored) {
+                try {
+                    return JSON.parse(stored);
+                } catch (e) {}
+            }
+        }
+    }
+    return null;
+}
+
+// Save config to localStorage and return GUID
+function saveToLocalStorage(config) {
+    const guid = generateGuid();
+    localStorage.setItem(guid, JSON.stringify(config));
+    return guid;
+}
+
 window.saveToURL = function() {
     try {
        // [자동 압축 로직] 인코딩하기 직전에 개별 버튼 데이터(l)를 순회하며 글로벌(g)과 겹치거나 비어있는 찌꺼기를 날려버립니다.
@@ -46,9 +87,53 @@ window.saveToURL = function() {
            }
        }
 
-        const b64 = btoa(encodeURIComponent(JSON.stringify(window.appState))); 
+        const jsonString = JSON.stringify(window.appState);
+
+        // Try compression first if LZString is available
+        let compressed = null;
+        if (LZAvailable) {
+            try {
+                compressed = LZString.compressToEncodedURIComponent(jsonString);
+            } catch(e) {}
+        }
+
+        // Determine if we need localStorage fallback
+        let cfgValue;
+        const storageKey = new URLSearchParams(window.location.search).get('storage');
+
+        if (compressed && compressed.length < JSON.stringify(jsonString).length) {
+            // Use compressed string if it's smaller
+            cfgValue = compressed;
+        } else {
+            // Use base64 for backward compatibility or if compression didn't help
+            cfgValue = btoa(encodeURIComponent(jsonString));
+        }
+
         const url = new URL(window.location.href);
-        url.searchParams.set('cfg', b64);
+
+        // Check if compressed URL would exceed limits - use localStorage if so
+        const maxFinalLength = URL_CONFIG.maxSize;
+
+        // Calculate what the final URL would be with new cfg
+        let tempUrl = new URL(url.href);
+        tempUrl.searchParams.set('cfg', cfgValue);
+        tempUrl.searchParams.set('storage', 'url');
+
+        if (tempUrl.href.length > maxFinalLength || cfgValue.length > maxFinalLength) {
+            // Clean up old storage entries first
+            cleanupOldStorageOnSave();
+
+            // Use localStorage fallback
+            const guid = saveToLocalStorage(window.appState);
+            url.searchParams.set('cfg', guid);
+            url.searchParams.set('storage', 'local');
+        } else {
+            // Clean up old storage entries when using URL storage
+            cleanupOldStorageOnSave();
+
+            url.searchParams.set('cfg', cfgValue);
+            url.searchParams.set('storage', 'url');
+        }
         window.history.replaceState({}, '', url);
     } catch(e) {
         alert(window.t("msg_url_error"));
@@ -57,14 +142,44 @@ window.saveToURL = function() {
 
 window.loadFromURL = function() {
     const cfg = new URLSearchParams(window.location.search).get('cfg');
+    const storage = new URLSearchParams(window.location.search).get('storage');
+
     if (cfg) {
         try {
-            window.appState = JSON.parse(decodeURIComponent(atob(cfg)));
-            if (!window.appState.m) window.appState.m = {};
-            if (!window.appState.l) window.appState.l = {};
-            if (!window.appState.s) window.appState.s = { showStickLine: false };
-            if (!window.appState.g) window.appState.g = { bgC: '#444444CC', efC: '#00ff88CC', txtC: '#888888CC', txtAC: '#000000CC', bgI: '', efI: '' };
-            if (!window.appState.c) window.appState.c = { bgC: '#222222FF', bgI: '', w: 500, h: 300 };
+            let appStateData;
+
+            if (storage === 'local') {
+                // Get from localStorage
+                appStateData = getStoredConfig();
+            } else {
+                // Try compression first if LZString is available, then fallback to base64
+                if (LZAvailable) {
+                    try {
+                        appStateData = JSON.parse(LZString.decompressFromEncodedURIComponent(cfg));
+                    } catch(e) {}
+                }
+
+                if (!appStateData) {
+                    // Try base64 decode for backward compatibility
+                    try {
+                        appStateData = JSON.parse(decodeURIComponent(atob(cfg)));
+                    } catch(e2) {
+                        // Also check for legacy format (plain base64)
+                        try {
+                            appStateData = JSON.parse(atob(cfg));
+                        } catch(e3) {}
+                    }
+                }
+            }
+
+            if (appStateData) {
+                window.appState = appStateData;
+                if (!window.appState.m) window.appState.m = {};
+                if (!window.appState.l) window.appState.l = {};
+                if (!window.appState.s) window.appState.s = { showStickLine: false };
+                if (!window.appState.g) window.appState.g = { bgC: '#444444CC', efC: '#00ff88CC', txtC: '#888888CC', txtAC: '#000000CC', bgI: '', efI: '' };
+                if (!window.appState.c) window.appState.c = { bgC: '#222222FF', bgI: '', w: 500, h: 300 };
+            }
         } catch(e) {}
     }
 };
@@ -138,3 +253,43 @@ window.applyAllCustomizations = function() {
         if (h !== undefined && h !== '') controller.style.height = h + 'px';
     }
 };
+
+// Clean up old localStorage entries (removed when a new config is saved)
+window.cleanupLocalStorage = function() {
+    const currentCfg = new URLSearchParams(window.location.search).get('cfg');
+    const currentStorage = new URLSearchParams(window.location.search).get('storage');
+
+    if (currentStorage !== 'local') return; // Only cleanup for localStorage mode
+
+    // This function is called after loading from localStorage
+    // We keep the current config in localStorage for potential re-saving
+    // Old configs are cleaned up automatically when new configs are saved
+};
+
+// Clean up expired/unused localStorage entries
+window.cleanupExpiredStorage = function() {
+    const currentCfg = new URLSearchParams(window.location.search).get('cfg');
+
+    Object.keys(localStorage).forEach(key => {
+        // Keep only cfg- entries that match current config
+        if (key.startsWith('cfg-') && key !== currentCfg) {
+            try {
+                localStorage.removeItem(key);
+            } catch(e) {}
+        }
+    });
+};
+
+// Cleanup old localStorage entries when saving a new config
+function cleanupOldStorageOnSave() {
+    const currentCfg = new URLSearchParams(window.location.search).get('cfg');
+
+    Object.keys(localStorage).forEach(key => {
+        // Remove old cfg entries that aren't the current one
+        if (key.startsWith('cfg-') && key !== currentCfg) {
+            try {
+                localStorage.removeItem(key);
+            } catch(e) {}
+        }
+    });
+}
