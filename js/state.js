@@ -99,9 +99,8 @@ window.saveToURL = function() {
 
         // Determine if we need localStorage fallback
         let cfgValue;
-        const storageKey = new URLSearchParams(window.location.search).get('storage');
 
-        if (compressed && compressed.length < JSON.stringify(jsonString).length) {
+        if (compressed && compressed.length < jsonString.length) {
             // Use compressed string if it's smaller
             cfgValue = compressed;
         } else {
