@@ -14,8 +14,8 @@ const URL_CONFIG = {
 // 색상 형식: #RRGGBBAA (RGBA 헥사데시멀) - 마지막 2자리가 투명도 (00=완전 투명, FF=완전 불투명)
 window.appState = {
     m: {}, l: {}, s: { showStickLine: false },
-    g: { bgC: '#444444FF', efC: '#00ff88FF', txtC: '#888888FF', txtAC: '#000000FF', bgI: '', efI: '' },
-    c: { bgC: '#222222FF', bgI: '', w: 500, h: 300 }
+    g: { bgC: '#444444CC', efC: '#00ff88CC', txtC: '#888888CC', txtAC: '#000000CC', bgI: '', efI: '' },
+    c: { bgC: '#222222CC', bgI: '', w: 500, h: 300 }
 };
 
 window.baseVisuals = {
@@ -68,6 +68,17 @@ function saveToLocalStorage(config) {
     const guid = generateGuid();
     localStorage.setItem(guid, JSON.stringify(config));
     return guid;
+}
+
+// Normalize hex color to 9-char format (#RRGGBBAA) with lowercase hex
+// This ensures backward compatibility with old URLs that have 7-char colors
+function normalizeColorHex(hex) {
+    if (!hex) return hex;
+    // Already 9 chars with alpha - just normalize to lowercase
+    if (hex.length === 9) return hex.toLowerCase();
+    // 7 chars without alpha - add 'ff' for full opacity and lowercase
+    if (hex.length === 7) return hex.toLowerCase() + 'ff';
+    return hex;
 }
 
 window.saveToURL = function() {
@@ -177,7 +188,17 @@ window.loadFromURL = function() {
                 if (!window.appState.l) window.appState.l = {};
                 if (!window.appState.s) window.appState.s = { showStickLine: false };
                 if (!window.appState.g) window.appState.g = { bgC: '#444444CC', efC: '#00ff88CC', txtC: '#888888CC', txtAC: '#000000CC', bgI: '', efI: '' };
-                if (!window.appState.c) window.appState.c = { bgC: '#222222FF', bgI: '', w: 500, h: 300 };
+                if (!window.appState.c) window.appState.c = { bgC: '#222222CC', bgI: '', w: 500, h: 300 };
+            }
+            // Normalize global and controller colors to 9-char format for consistency
+            if (window.appState.g) {
+                window.appState.g.bgC = normalizeColorHex(window.appState.g.bgC);
+                window.appState.g.efC = normalizeColorHex(window.appState.g.efC);
+                window.appState.g.txtC = normalizeColorHex(window.appState.g.txtC);
+                window.appState.g.txtAC = normalizeColorHex(window.appState.g.txtAC);
+            }
+            if (window.appState.c) {
+                window.appState.c.bgC = normalizeColorHex(window.appState.c.bgC);
             }
         } catch(e) {}
     }
