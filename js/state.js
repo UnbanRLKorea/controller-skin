@@ -71,15 +71,12 @@ function saveToLocalStorage(config) {
 }
 
 // Normalize hex color to 9-char format (#RRGGBBAA) with lowercase hex
-// Handles backward compatibility: converts 7-char colors and 'ff' alpha to 'cc'
+// Handles backward compatibility: converts 7-char colors to 9-char with 'cc' alpha
 function normalizeColorHex(hex) {
     if (!hex) return hex;
-    // Already 9 chars with alpha - normalize to lowercase
+    // Already 9 chars with alpha - normalize to lowercase, preserve alpha
     if (hex.length === 9) {
-        const lower = hex.toLowerCase();
-        // Convert 'ff' alpha (old default) to 'cc' (new default) for consistency
-        if (lower.endsWith('ff')) return lower.slice(0, 7) + 'cc';
-        return lower;
+        return hex.toLowerCase();
     }
     // 7 chars without alpha - add 'cc' to match new default transparency
     if (hex.length === 7) return hex.toLowerCase() + 'cc';
